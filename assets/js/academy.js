@@ -451,6 +451,99 @@ async function downloadProduct(slug, button) {
     console.error(error); toast(t('noAccess'), 'error');
   } finally { button.disabled = false; button.innerHTML = original; }
 }
+function attachPrintCoreLease(video, initial, requestLease, options = {}) {
+  const now = options.now || (() => performance.now());
+  const sched = options.schedule || setTimeout, clear = options.cancel || clearTimeout;
+  const listenOn = options.visibility || (typeof document === 'undefined' ? new EventTarget() : document);
+  const onState = options.onState || (() => {});
+  const life = new AbortController();
+  let deadline = 0, lead = 0, sourcePath = '', clock, pending = null, blocked = false, recoveryUsed = false;
+  let retries = 0, seek = 0, wanted = false, swapping = false;
+  function validate(data, requestedAt) {
+    const u = new URL(data.url);
+    const ttl = Number(data.expiresInSeconds);
+    if (u.protocol !== 'https:' || u.port || u.username || u.password ||
+        !/^[a-f0-9]{32}\.r2\.cloudflarestorage\.com$/.test(u.hostname) ||
+        !/\/ates\/(0[1-9]|[12][0-9]|3[0-3])\/(kr|cn)\.mp4$/.test(u.pathname) ||
+        !Number.isInteger(ttl) || ttl < 15 || ttl > 900 ||
+        !Number.isFinite(requestedAt) || requestedAt + ttl * 1000 <= now()) throw Error('invalid-video-link');
+    const key = u.origin + u.pathname;
+    if (sourcePath && key !== sourcePath) throw Error('video-source-changed');
+    return { key, href:u.href, deadline:requestedAt+ttl*1000, lead:Math.min(60000,ttl*250) };
+  }
+  function queue() {
+    clear(clock);
+    if (life.signal.aborted || blocked || !wanted || video.ended || pending) return;
+    const delay = deadline - lead - now();
+    clock = sched(() => refresh(false), Math.max(0, delay));
+  }
+  function revoke(reason) {
+    blocked = true; wanted = false; clear(clock);
+    video.pause(); video.removeAttribute('src'); video.load();
+    onState({status:reason});
+  }
+  function mediaReady() {
+    return new Promise((resolve,reject) => {
+      let timer;
+      function done(error) {
+        clear(timer);video.removeEventListener('loadedmetadata',ok);video.removeEventListener('error',bad);
+        life.signal.removeEventListener('abort',bad);error?reject(error):resolve();
+      }
+      function ok(){done();}
+      function bad(){done(Error('media-load-failed'));}
+      timer=sched(bad,20000);
+      video.addEventListener('loadedmetadata',ok,{once:true});
+      video.addEventListener('error',bad,{once:true});
+      life.signal.addEventListener('abort',bad,{once:true});
+    });
+  }
+  function install(data,at) {
+    const next=validate(data,at);
+    sourcePath=next.key;deadline=next.deadline;lead=next.lead;
+    video.src=next.href;video.load();
+  }
+  function refresh(force = false) {
+    if (blocked || life.signal.aborted) return Promise.resolve(false);
+    if (pending) return pending;
+    if (!force && now() < deadline-lead) { queue();return Promise.resolve(false); }
+    clear(clock);
+    pending=(async()=>{
+      const at=now();
+      try {
+        const reply=await Promise.resolve().then(()=>requestLease(life.signal));
+        if (life.signal.aborted) return false;
+        validate(reply,at); // Keep playing the old source while authorization is checked.
+        const resumeAt=video.readyState>0&&Number.isFinite(video.currentTime)?video.currentTime:seek;
+        swapping=true;seek=resumeAt;
+        const meta=mediaReady();install(reply,at);await meta;
+        if(life.signal.aborted)return false;
+        video.currentTime=Math.max(0,Math.min(resumeAt,Number.isFinite(video.duration)?video.duration:resumeAt));
+        retries=0; recoveryUsed=false;swapping=false;
+        if(wanted) { try{await video.play();}catch{wanted=false;} }
+        onState({status:'renewed',position:video.currentTime});return true;
+      } catch(e) {
+        swapping=false;
+        if(life.signal.aborted)return false;
+        if(e?.status===401||e?.status===403||e?.status===404){revoke('denied');return false}
+        if(e?.message==='invalid-video-link'||e?.message==='video-source-changed'){revoke('invalid');return false}
+        if(wanted&&now()<deadline&&++retries<=2){clock=sched(()=>refresh(true),3000);onState({status:'retrying'});return false}
+        revoke('interrupted');return false;
+      } finally{pending=null;if(!blocked&&retries===0)queue();}
+    })();
+    return pending;
+  }
+  function check(){if(!blocked && !swapping && (wanted||video.seeking) && now()>=deadline-lead)void refresh();}
+  const opts={signal:life.signal};
+  video.addEventListener('play',()=>{if(!swapping){wanted=true; check();queue();}},opts);
+  video.addEventListener('pause',()=>{if(!swapping&&!video.error){wanted=false;clear(clock);}},opts);
+  video.addEventListener('seeking',()=>{if(!swapping){if(Number.isFinite(video.currentTime))seek=video.currentTime;check();}},opts);
+  video.addEventListener('timeupdate',()=>{if(!swapping&&Number.isFinite(video.currentTime))seek=video.currentTime;},opts);
+  video.addEventListener('ended',()=>{wanted=false;clear(clock);},opts);
+  video.addEventListener('error',()=>{if(swapping||blocked)return;if(!recoveryUsed&&now()>=deadline-lead){recoveryUsed=true;void refresh(true);}else revoke('interrupted');},opts);
+  listenOn.addEventListener('visibilitychange',check,opts);
+  install(initial.data,initial.requestedAt);
+  return {refresh,dispose(){life.abort();clear(clock);}, get busy(){return !!pending;}};
+}
 async function loadPlayer() {
   const video = $('#academy-video');
   if (!video) return;
@@ -459,12 +552,30 @@ async function loadPlayer() {
   const title = $('#academy-player-title');
   if (!productSlug) { title.textContent = t('noAccess'); return; }
   try {
-    const data = await invokeFunction('access-content', { productSlug, lessonSlug, action: 'stream' });
+    const getPlayback = async () => {
+      try { return await invokeFunction('access-content', { productSlug, lessonSlug, action: 'stream' }); }
+      catch (error) {
+        const status = error?.context?.status;
+        throw Object.assign(new Error('Unable to authorize playback'), {status});
+      }
+    };
+    const requestedAt = performance.now();
+    const data = await getPlayback();
     if (!data.url) throw new Error('No stream URL');
     title.textContent = valueLocalized(data.product || {}, 'title', t('playerTitle'));
     $('#academy-player-description').textContent = valueLocalized(data.product || {}, 'description', t('playerLead'));
     if (data.lesson) $('#academy-lesson-title').textContent = valueLocalized(data.lesson, 'title', '');
-    video.src = data.url; video.load();
+    if (/^ates-video-(0[1-9]|[12][0-9]|3[0-3])-(kr|cn)$/.test(productSlug)) {
+      const controller = attachPrintCoreLease(video, {data,requestedAt}, getPlayback, {
+        onState: ({status}) => {
+          if (status === 'denied' || status === 'invalid') toast(t('noAccess'), 'error');
+          if (status === 'interrupted') toast(({ko:'재생 연결이 끊겼습니다. 페이지를 새로고침해 다시 재생해 주세요.',en:'Playback was interrupted. Reload the page to resume.',zh:'播放连接中断，请刷新页面后重试。'})[locale], 'error');
+        },
+      });
+      window.addEventListener('pagehide', () => controller.dispose(), {once:true});
+    } else {
+      video.src = data.url; video.load();
+    }
   } catch (error) {
     console.error(error); title.textContent = t('noAccess'); $('#academy-player-description').textContent = t('playerLead');
   }

@@ -18,6 +18,14 @@
   <script src="https://cdn.portone.io/v2/browser-sdk.js"></script>
   <script type="module" src="assets/js/academy.js"></script>
 <link rel="stylesheet" href="assets/css/academy-directory.css">
+<style>
+#academy-catalog[hidden],#sales-directory[hidden],#sales-directory-back[hidden]{display:none!important}
+#academy-catalog.a-catalog-selected{grid-template-columns:minmax(0,750px)}
+#academy-catalog.a-catalog-selected>article:not([data-catalog-selected]){display:none!important}
+#sales-directory-list a{grid-template-columns:minmax(0,1fr) auto}
+#sales-directory-list .ac-dir-type{white-space:normal;max-width:11ch;text-align:right}
+#academy-catalog article h3,#sales-directory-title,#sales-directory-list a{scroll-margin-top:122px}
+</style>
 </head>
 <body data-academy-page="academy">
 <a class="a-skip" href="#main" data-ai18n="skip">Skip to content</a>
@@ -694,7 +702,15 @@
 </div><div class="a-hero-circuit" aria-hidden="true"><i class="a-spark a"></i><i class="a-spark b"></i><i class="a-spark c"></i><div class="a-secure-ring"></div><div class="a-lock">⌁</div><div class="a-flow"><div class="a-flow-item"><span>01</span><p data-ai18n-html="flow1">AUTH<br>ACCOUNT</p></div><div class="a-flow-item"><span>02</span><p data-ai18n-html="flow2">PAYMENT<br>VERIFY</p></div><div class="a-flow-item"><span>03</span><p data-ai18n-html="flow3">PRIVATE<br>ACCESS</p></div></div></div>
 </div></section>
 <section class="a-section alt"><div class="a-container"><div class="a-head"><div><p class="a-label" data-ai18n="valueLabel">ACCESS PRINCIPLES</p><h2 data-ai18n="valueTitle">Not a file sale — managed access to technical assets</h2></div><p data-ai18n="valueLead">Single-title purchases and time-based memberships are separated to protect the value of technical materials.</p></div><div class="a-value-grid"><article class="a-value"><span>01</span><h3 data-ai18n="value1Title">Account-based access</h3><p data-ai18n="value1Text">Magic-link sign-in connects purchases and subscription rights to each customer account.</p></article><article class="a-value"><span>02</span><h3 data-ai18n="value2Title">Private source storage</h3><p data-ai18n="value2Text">Original PDFs and training videos live in private storage, not in the public GitHub repository.</p></article><article class="a-value"><span>03</span><h3 data-ai18n="value3Title">Granted after payment verification</h3><p data-ai18n="value3Text">The server validates payment status and amount before issuing download or streaming rights.</p></article></div></div></section>
-<section id="academy-catalog-section" class="a-section soft"><div class="a-container"><div class="a-head"><div><p class="a-label" data-ai18n="catalogLabel">CONTENT CATALOG</p><h2 data-ai18n="catalogTitle">Technical publications and courses</h2></div><p data-ai18n="catalogLead">Check the outline, audience, version and access terms before payment.</p><div class="a-filter" aria-label="Content filters"><button data-filter="all" class="is-active" data-ai18n="filterAll">All</button><button data-filter="pdf" data-ai18n="filterPdf">Technical PDFs</button><button data-filter="video" data-ai18n="filterVideo">Video Courses</button><button data-filter="subscription" data-ai18n="filterSubscription">Libraries &amp; Memberships</button></div></div><div id="academy-catalog" class="a-catalog"></div><p id="academy-global-note" class="a-note" aria-live="polite"></p></div></section>
+<section id="academy-catalog-section" class="a-section soft"><div class="a-container"><div class="a-head"><div><p class="a-label" data-ai18n="catalogLabel">CONTENT CATALOG</p><h2 data-ai18n="catalogTitle">Technical publications and courses</h2></div><p data-ai18n="catalogLead">Check the outline, audience, version and access terms before payment.</p><div class="a-filter" aria-label="Content filters"><button data-filter="all" class="is-active" data-ai18n="filterAll">All</button><button data-filter="pdf" data-ai18n="filterPdf">Technical PDFs</button><button data-filter="video" data-ai18n="filterVideo">Video Courses</button><button data-filter="subscription" data-ai18n="filterSubscription">Libraries &amp; Memberships</button></div></div><section id="sales-directory" class="ac-dir" aria-labelledby="sales-directory-title" hidden>
+  <h3 id="sales-directory-title" tabindex="-1">판매 콘텐츠 목록</h3>
+  <p id="sales-directory-note">제목을 선택하면 설명과 기존 구매 버튼을 볼 수 있습니다.</p>
+  <input type="search" id="sales-directory-search" class="ac-dir-search" aria-label="상품 제목 검색">
+  <p id="sales-directory-count" class="ac-dir-count" role="status" aria-live="polite"></p>
+  <ol id="sales-directory-list" class="ac-dir-entries"></ol>
+</section>
+<button type="button" id="sales-directory-back" class="ac-dir-back" hidden>← 판매 콘텐츠 목록으로</button>
+<div id="academy-catalog" class="a-catalog"></div><p id="academy-global-note" class="a-note" aria-live="polite"></p></div></section>
 </main>
 <footer class="a-footer"><div class="a-container a-footer-inner"><div><strong>M.O.T. PRINTCORE ACADEMY</strong><p data-ai18n="footer">M.O.T. PRINTCORE ENGINEERING · KNOWLEDGE ASSET · SECURE ACCESS</p></div><nav><a href="terms.html" data-ai18n="legalTerms">Terms</a><a href="privacy.html" data-ai18n="legalPrivacy">Privacy</a><a href="refund.html" data-ai18n="legalRefund">Refund &amp; Subscription Policy</a></nav></div></footer>
 <div id="academy-login-modal" class="a-login-modal" role="dialog" aria-modal="true" aria-labelledby="academy-login-heading"><div class="a-modal-card"><button id="academy-login-close" class="a-auth" type="button" data-ai18n="close">Close</button><p class="a-label" data-ai18n="accountAccess">ACCOUNT ACCESS</p><h2 id="academy-login-heading" data-ai18n="loginTitle">Sign in to PrintCore Academy</h2><p data-ai18n="loginLead">Purchases and subscriptions are attached to your email account.</p><form id="academy-login-form"><div class="a-field"><label for="academy-login-email" data-ai18n="email">Email address</label><input id="academy-login-email" type="email" required autocomplete="email" data-ai18n-placeholder="email"></div><div class="a-modal-actions"><button id="academy-login-submit" class="a-button a-primary" type="submit" data-ai18n="sendMagicLink">Send sign-in link</button></div></form></div></div>
@@ -1127,5 +1143,111 @@
   window.MOTApplyPreviewLanguage = applyPreviewLanguage;
 })();
 
+</script>
+<script>
+(() => {
+  const grid = document.getElementById('academy-catalog');
+  const section = document.getElementById('academy-catalog-section');
+  const directory = document.getElementById('sales-directory');
+  if (!grid || !section || !directory) return;
+  const search = document.getElementById('sales-directory-search');
+  const back = document.getElementById('sales-directory-back');
+  const heading = document.getElementById('sales-directory-title');
+  const list = document.getElementById('sales-directory-list');
+  const labels = {
+    ko: ['판매 콘텐츠 목록','제목을 선택하면 설명과 기존 구매 버튼을 볼 수 있습니다.','상품 제목 검색','개 항목','검색 결과가 없습니다.','← 판매 콘텐츠 목록으로'],
+    en: ['Content for sale','Select a title to see its description and purchase options.','Search by title',' items','No matching items.','← Back to content list'],
+    zh: ['在售内容目录','选择标题可查看详细介绍和购买选项。','按商品标题搜索',' 项','未找到相关内容。','← 返回在售目录']
+  };
+  let selected = new URLSearchParams(location.search).get('catalogItem') || '';
+  let restoringCategory = false;
+  const token = (s) => String(s || '').normalize('NFKC').toLowerCase();
+  function words() {
+    const k = window.MOTAcademyUI?.getLocale?.() || window.MOTLocale?.get?.() || document.documentElement.lang;
+    return labels[k] || labels.ko;
+  }
+  function targetUrl(slug = '') {
+    const url = new URL(location.href);
+    if (slug) url.searchParams.set('catalogItem',slug);
+    else url.searchParams.delete('catalogItem');
+    url.hash = 'academy-catalog-section';
+    return url;
+  }
+  function focusOn(target) {
+    if (target) { target.focus({preventScroll:true}); target.scrollIntoView({block:'start'}); }
+  }
+  function paint() {
+    const text = words();
+    heading.textContent=text[0];
+    document.getElementById('sales-directory-note').textContent=text[1];
+    search.setAttribute('aria-label',text[2]);search.placeholder=text[2];back.textContent=text[5];
+    const cards = Array.from(grid.querySelectorAll(':scope > article[data-product]'));
+    const chosen = cards.find((card) => card.dataset.product === selected);
+    const showList = cards.length > 0 && !chosen;
+    directory.hidden = !showList;
+    back.hidden = !chosen;
+    grid.hidden = showList;
+    grid.classList.toggle('a-catalog-selected',!!chosen);
+    for (const card of cards) card.toggleAttribute('data-catalog-selected',card===chosen);
+    if (chosen || !cards.length) return;
+    const query = token(search.value.trim());
+    const matching = cards.filter((c) => token(c.querySelector('h3')?.textContent).includes(query));
+    document.getElementById('sales-directory-count').textContent=matching.length ? matching.length+text[3] : text[4];
+    list.replaceChildren(...matching.map((card) => {
+      const item = document.createElement('li');
+      const a = document.createElement('a');
+      const name = document.createElement('span'); name.className='ac-dir-title';
+      const badge = document.createElement('span'); badge.className='ac-dir-type';
+      const slug = card.dataset.product;
+      name.textContent=card.querySelector('h3')?.textContent || slug;
+      badge.textContent=card.querySelector('.a-card-kind span')?.textContent || card.dataset.kind || '';
+      a.dataset.catalogItem=slug;
+      a.href=targetUrl(slug).href;
+      a.append(name,badge);
+      a.addEventListener('click',(event) => {
+        if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
+        event.preventDefault();
+        selected=slug;
+        history.pushState(history.state,'',targetUrl(slug));
+        paint();
+        const h=card.querySelector('h3');
+        if (h) h.tabIndex=-1;
+        focusOn(h || back);
+      });
+      item.append(a); return item;
+    }));
+  }
+  back.addEventListener('click',() => {
+    const slug=selected;
+    selected='';
+    history.pushState(history.state,'',targetUrl());
+    paint();
+    focusOn(Array.from(list.querySelectorAll('[data-catalog-item]')).find((a)=>a.dataset.catalogItem===slug) || heading);
+  });
+  search.addEventListener('input',paint);
+  // Let the existing catalog controller handle data, category filters and payments.
+  section.querySelector('.a-filter')?.addEventListener('click',(event) => {
+    if (!restoringCategory && event.target.closest('[data-filter]') && selected) {
+      selected='';
+      history.replaceState(history.state,'',targetUrl());
+      paint();
+    }
+  },true);
+  window.addEventListener('popstate',() => {
+    const params = new URLSearchParams(location.search);
+    selected=params.get('catalogItem') || '';
+    const desired=params.get('focus') || 'all';
+    const filter=Array.from(section.querySelectorAll('.a-filter [data-filter]')).find((btn)=>btn.dataset.filter===desired);
+    const current=section.querySelector('.a-filter .is-active');
+    if (filter && filter!==current) {
+      restoringCategory=true;
+      try { filter.click(); } finally { restoringCategory=false; }
+    }
+    paint();
+  });
+  document.addEventListener('mot:academy-languagechange',paint);
+  new MutationObserver(paint).observe(grid,{childList:true});
+  paint();
+})();
 </script>
 </body></html>

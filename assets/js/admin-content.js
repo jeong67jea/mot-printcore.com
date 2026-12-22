@@ -6,6 +6,54 @@ let current = null;
 let workspaceBound = false;
 let authSubscription = null;
 
+const DIRECTORY_TEXT = {
+  ko: ['전체', '기술서적 PDF', '영상 과정', '기타', '제목 또는 상품 ID 검색', '일치하는 상품이 없습니다.', '← 상품 목록', '편집 중인 변경사항을 버리시겠습니까?', '개 항목', '상품 목록', '새 상품'],
+  en: ['All', 'Technical PDFs', 'Video Courses', 'Other', 'Search title or product ID', 'No matching products.', '← Product list', 'Discard your unsaved changes?', ' items', 'Product directory', 'New product'],
+  zh: ['全部', '技术书籍 PDF', '视频课程', '其他', '按标题或商品编号搜索', '没有匹配的商品。', '← 商品目录', '放弃尚未保存的修改吗？', ' 项', '商品目录', '新增商品']
+};
+const DIRECTORY_TYPES = ['all', 'pdf', 'video', 'other'];
+let directoryFilter = 'all';
+let editorDirty = false;
+function directoryLocale() {
+  const lang = window.MOTAcademyUI?.getLocale?.() || window.MOTLocale?.get?.() || document.documentElement.lang;
+  return lang === 'zh' || String(lang).startsWith('zh-') ? 'zh' : lang === 'en' ? 'en' : 'ko';
+}
+function directoryTitle(product) {
+  return product['title_' + directoryLocale()] || product.title_ko || product.title_en || product.slug;
+}
+function matchesDirectory(product) {
+  const query = (val('#admin-directory-search') || '').normalize('NFKC').toLowerCase();
+  const kind = product.content_kind;
+  const haystack = [product.title_ko, product.title_en, product.title_zh, product.slug].join(' ').normalize('NFKC').toLowerCase();
+  const typeMatches = directoryFilter === 'all' || (directoryFilter === 'other' ? kind !== 'pdf' && kind !== 'video' : directoryFilter === kind);
+  return typeMatches && (!query || haystack.includes(query));
+}
+function showAdminEditor(product = null) {
+  if ($('#admin-workspace')?.hidden) return;
+  if (editorDirty && !window.confirm(DIRECTORY_TEXT[directoryLocale()][7])) return;
+  if (product) fillProduct(product);
+  else resetForm();
+  editorDirty = false;
+  $('#admin-directory-main').hidden = true;
+  const detail = $('#admin-product-detail');
+  detail.hidden = false;
+  $('#admin-directory-selection').textContent = product ? directoryTitle(product) : DIRECTORY_TEXT[directoryLocale()][10];
+  detail.focus({ preventScroll: true });
+  detail.scrollIntoView({ block: 'start' });
+}
+function returnAdminDirectory({ focus = true } = {}) {
+  $('#admin-product-detail').hidden = true;
+  $('#admin-directory-main').hidden = false;
+  renderProducts();
+  if (focus) {
+    const button = Array.from($('#admin-product-list').querySelectorAll('[data-id]')).find((entry) => entry.dataset.id === current?.id);
+    const destination = button || $('#admin-directory-search');
+    destination?.focus({ preventScroll: true });
+    destination?.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+
 function note(message, state = '') {
   const node = $('#admin-note');
   if (!node) return;
@@ -61,7 +109,7 @@ async function loadProducts() {
   const { data, error } = await supabase.from('products').select('*').order('sort_order');
   if (error) throw error;
   products = data || [];
-  renderProducts();
+  renderProducts({ refreshUpload: true });
 }
 
 async function refreshAdminAccess({ reloadProducts = true } = {}) {
@@ -188,16 +236,40 @@ function fillProduct(product) {
   $('#admin-sort').value = product.sort_order || 100;
   $('#admin-publish').checked = !!product.is_published;
 }
-function renderProducts() {
+function renderProducts({ refreshUpload = false } = {}) {
   const list = $('#admin-product-list');
   const select = $('#admin-upload-product');
-  if (!list || !select) return;
-  list.innerHTML = products.map((product) => `<button type="button" data-id="${product.id}" class="${current?.id === product.id ? 'is-selected' : ''}"><span>${escapeHtml(product.title_ko || product.slug)}<small>${escapeHtml(product.slug)} · ${product.is_published ? t('published') : t('draft')}</small></span><b>${escapeHtml((product.content_kind || '').toUpperCase())}</b></button>`).join('') || `<p class="a-note">${escapeHtml(t('noProductsAdmin'))}</p>`;
-  select.innerHTML = '<option value="">—</option>' + products.map((product) => `<option value="${product.id}">${escapeHtml(product.title_ko || product.slug)}</option>`).join('');
-  list.querySelectorAll('[data-id]').forEach((button) => button.addEventListener('click', () => {
-    const product = products.find((item) => item.id === button.dataset.id);
-    if (product) { fillProduct(product); renderProducts(); }
+  if (!list || !select || $('#admin-workspace')?.hidden) return;
+  const lang = directoryLocale();
+  const labels = DIRECTORY_TEXT[lang];
+  const search = $('#admin-directory-search');
+  search.placeholder = labels[4];
+  search.setAttribute('aria-label', labels[4]);
+  $('#admin-directory-back').textContent = labels[6];
+  $('#admin-directory-title').textContent = labels[9];
+  $('#admin-directory-new').textContent = labels[10];
+  $('#admin-new-product').textContent = labels[10];
+  if (!$('#admin-product-detail').hidden) $('#admin-directory-selection').textContent = current ? directoryTitle(current) : labels[10];
+  const tabs = $('#admin-directory-tabs');
+  tabs.setAttribute('aria-label', lang === 'en' ? 'Content type' : lang === 'zh' ? '内容类型' : '콘텐츠 분류');
+  const activeTab = document.activeElement?.dataset?.kind;
+  tabs.replaceChildren(...DIRECTORY_TYPES.map((kind, i) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.kind = kind;
+    btn.textContent = labels[i];
+    btn.setAttribute('aria-pressed', String(kind === directoryFilter));
+    return btn;
   }));
+  if (activeTab) tabs.querySelector('[data-kind="' + directoryFilter + '"]')?.focus({ preventScroll: true });
+  const shown = products.filter(matchesDirectory);
+  $('#admin-directory-count').textContent = shown.length + labels[8];
+  list.innerHTML = shown.map((product) => `<button type="button" data-id="${escapeHtml(product.id)}" class="${current?.id === product.id ? 'is-selected' : ''}"><span>${escapeHtml(directoryTitle(product))}<small>${escapeHtml(product.slug)} · ${product.is_published ? t('published') : t('draft')}</small></span><b>${escapeHtml((product.content_kind || '').toUpperCase())}</b></button>`).join('') || `<p class="a-note">${escapeHtml(labels[5])}</p>`;
+  if (refreshUpload) {
+    const old = select.value;
+    select.innerHTML = '<option value="">—</option>' + products.map((product) => `<option value="${escapeHtml(product.id)}">${escapeHtml(directoryTitle(product))}</option>`).join('');
+    if (products.some((item) => item.id === old)) select.value = old;
+  }
 }
 function updateLessonFields() { $('#admin-lesson-fields').hidden = val('#admin-upload-kind') !== 'video'; }
 
@@ -208,6 +280,7 @@ async function saveProduct(event) {
   const id = val('#admin-product-id');
   const response = id ? await supabase.from('products').update(product).eq('id', id) : await supabase.from('products').insert(product);
   if (response.error) { console.error(response.error); note(t('productSaveError'), 'error'); return; }
+  editorDirty = false;
   note(t('productSaved'), 'success');
   await loadProducts();
 }
@@ -251,7 +324,27 @@ async function uploadContent(event) {
 function bindWorkspace() {
   if (workspaceBound) return;
   workspaceBound = true;
-  $('#admin-new-product')?.addEventListener('click', resetForm);
+  $('#admin-directory-new')?.addEventListener('click', () => showAdminEditor());
+  $('#admin-new-product')?.addEventListener('click', () => showAdminEditor());
+  $('#admin-directory-back')?.addEventListener('click', () => {
+    if (editorDirty && !window.confirm(DIRECTORY_TEXT[directoryLocale()][7])) return;
+    editorDirty = false;
+    returnAdminDirectory();
+  });
+  $('#admin-product-form')?.addEventListener('input', () => { editorDirty = true; });
+  $('#admin-product-form')?.addEventListener('change', () => { editorDirty = true; });
+  $('#admin-directory-search')?.addEventListener('input', () => renderProducts());
+  $('#admin-directory-tabs')?.addEventListener('click', (event) => {
+    const kind = event.target.closest('button')?.dataset.kind;
+    if (!DIRECTORY_TYPES.includes(kind)) return;
+    directoryFilter = kind;
+    renderProducts();
+  });
+  $('#admin-product-list')?.addEventListener('click', (event) => {
+    const id = event.target.closest('[data-id]')?.dataset.id;
+    const product = products.find((item) => item.id === id);
+    if (product) showAdminEditor(product);
+  });
   $('#admin-upload-kind')?.addEventListener('change', updateLessonFields);
   $('#admin-product-form')?.addEventListener('submit', saveProduct);
   $('#admin-upload-form')?.addEventListener('submit', uploadContent);
@@ -272,7 +365,7 @@ async function boot() {
 }
 
 document.addEventListener('mot:academy-languagechange', () => {
-  if (products.length) renderProducts();
+  if (products.length) renderProducts({ refreshUpload: true });
   refreshAdminAccess({ reloadProducts: false });
 });
 document.addEventListener('DOMContentLoaded', boot);

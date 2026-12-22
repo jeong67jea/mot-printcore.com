@@ -1350,4 +1350,135 @@
   paint();
 })();
 </script>
+
+<!-- MOT VIDEO TITLE FIX START -->
+<script>
+(function () {
+  "use strict";
+
+  // data-video-no 기준: V02 ~ V15
+  const titles = {
+    "02": {
+      ko: "MOT 회사소개",
+      en: "MOT Company Introduction",
+      zh: "MOT 公司简介"
+    },
+    "03": {
+      ko: "디지털 디자인 프로세스 — 자동차 (중국어판)",
+      en: "Digital Design Process — Automotive (Chinese Edition)",
+      zh: "数字化设计流程 — 汽车（中文版）"
+    },
+    "04": {
+      ko: "디지털 디자인 프로세스 (영어판)",
+      en: "Digital Design Process (English Edition)",
+      zh: "数字化设计流程（英文版）"
+    },
+    "05": {
+      ko: "디지털 디자인 프로세스 — 자동차 (영어판)",
+      en: "Digital Design Process — Automotive (English Edition)",
+      zh: "数字化设计流程 — 汽车（英文版）"
+    },
+    "06": {
+      ko: "디지털 디자인 프로세스",
+      en: "Digital Design Process",
+      zh: "数字化设计流程"
+    },
+    "07": {
+      ko: "디지털 디자인 프로세스 — 자동차",
+      en: "Digital Design Process — Automotive",
+      zh: "数字化设计流程 — 汽车"
+    },
+    "08": {
+      ko: "디지털 디자인 프로세스 V1",
+      en: "Digital Design Process V1",
+      zh: "数字化设计流程 V1"
+    },
+    "09": {
+      ko: "전자사진 프로세스",
+      en: "Electrophotographic Process",
+      zh: "电子照相工艺"
+    },
+    "10": {
+      ko: "지그 제작 프로세스",
+      en: "Jig Manufacturing Process",
+      zh: "工装夹具制造流程"
+    },
+    "11": {
+      ko: "폴리싱 가공 시장조사",
+      en: "Polishing Technology Market Research",
+      zh: "抛光加工市场调研"
+    },
+    "12": {
+      ko: "극초정밀가공 기술 시장조사",
+      en: "Ultra-Precision Machining Technology Market Research",
+      zh: "超精密加工技术市场调研"
+    },
+    "13": {
+      ko: "자동화장비 시장조사",
+      en: "Automation Equipment Market Research",
+      zh: "自动化设备市场调研"
+    },
+    "14": {
+      ko: "회사소개 (엠오티)",
+      en: "Company Introduction (MOT)",
+      zh: "公司简介（MOT）"
+    },
+    "15": {
+      ko: "회사소개 (엠오티) — 중국어판",
+      en: "MOT Company Introduction (Chinese Edition)",
+      zh: "公司简介（MOT）— 中文版"
+    }
+  };
+
+  function updateTitles() {
+    const cards = document.querySelectorAll(
+      '.preview-video-card[data-video-no]'
+    );
+
+    let changed = 0;
+
+    cards.forEach(function (card) {
+      const item = titles[card.dataset.videoNo];
+      if (!item) return;
+
+      card.setAttribute("data-ko-title", item.ko);
+      card.setAttribute("data-en-title", item.en);
+      card.setAttribute("data-zh-title", item.zh);
+      changed++;
+    });
+
+    // 기존 홈페이지의 다국어 전환 기능 재사용
+    if (typeof window.MOTApplyPreviewLanguage === "function") {
+      let lang = "ko";
+
+      try {
+        lang = localStorage.getItem("mot-lang") || "ko";
+      } catch (_) {}
+
+      if (window.MOTLocale &&
+          typeof window.MOTLocale.get === "function") {
+        lang = window.MOTLocale.get() || lang;
+      }
+
+      window.MOTApplyPreviewLanguage(lang);
+    }
+
+    console.log(
+      "MOT_TITLE_FIX=" +
+      (changed === 14 ? "PASS" : "CHECK") +
+      "; COUNT=" + changed
+    );
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener(
+      "DOMContentLoaded", updateTitles, { once: true }
+    );
+  } else {
+    updateTitles();
+  }
+})();
+</script>
+<!-- MOT VIDEO TITLE FIX END -->
+
 </body></html>

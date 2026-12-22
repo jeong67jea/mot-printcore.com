@@ -17,6 +17,7 @@
   <script src="assets/js/academy-ui.js"></script>
   <script src="https://cdn.portone.io/v2/browser-sdk.js"></script>
   <script type="module" src="assets/js/academy.js"></script>
+<link rel="stylesheet" href="assets/css/academy-directory.css">
 </head>
 <body data-academy-page="academy">
 <a class="a-skip" href="#main" data-ai18n="skip">Skip to content</a>
@@ -59,9 +60,9 @@
       </div>
 
       <div class="preview-filter" role="group" aria-label="Preview 콘텐츠 필터">
-        <button type="button" class="is-active" data-preview-filter="all" aria-pressed="true" aria-controls="preview-content-grid">전체</button>
-        <button type="button" data-preview-filter="pdf" aria-pressed="false" aria-controls="preview-content-grid">기술서적 PDF</button>
-        <button type="button" data-preview-filter="video" aria-pressed="false" aria-controls="preview-content-grid">영상 과정</button>
+        <button type="button" class="is-active" data-preview-filter="all" aria-pressed="true" aria-controls="preview-directory preview-content-grid">전체</button>
+        <button type="button" data-preview-filter="pdf" aria-pressed="false" aria-controls="preview-directory preview-content-grid">기술서적 PDF</button>
+        <button type="button" data-preview-filter="video" aria-pressed="false" aria-controls="preview-directory preview-content-grid">영상 과정</button>
       </div>
     </div>
 
@@ -71,6 +72,12 @@
       상세 설계 기준, 정량 조건, 공정 Recipe, 검증 방법, 관리 기준은 정식 PDF 또는 정식 영상 과정에 포함되어 있습니다.
     </div>
 
+    <section id="preview-directory" class="ac-dir" aria-labelledby="preview-directory-title" hidden>
+      <h3 id="preview-directory-title" tabindex="-1">Preview 목록</h3>
+      <p data-directory-count class="ac-dir-count" role="status"></p>
+      <ol class="ac-dir-entries"></ol>
+    </section>
+    <a id="preview-directory-back" class="ac-dir-back" href="#technical-book-previews" hidden>← 목록으로 돌아가기</a>
     <div class="preview-grid" id="preview-content-grid">
 
       <article class="preview-card" data-preview-type="pdf">
@@ -704,6 +711,7 @@
   const SUPPORTED = ['ko', 'en', 'zh'];
   const PREVIEW_FILTERS = ['all', 'pdf', 'video'];
   let activePreviewFilter = 'all';
+  let selectedPreview = '';
 
   const headerText = {
     ko: {
@@ -871,6 +879,98 @@
     });
 
     updatePreviewEmptyState(section, activePreviewFilter, visibleCount);
+    renderPreviewDirectory(section);
+  }
+
+  function readPreviewRoute() {
+    const params = new URLSearchParams(location.search);
+    const view = params.get('preview');
+    activePreviewFilter = PREVIEW_FILTERS.includes(view) ? view : 'all';
+    selectedPreview = view ? (params.get('previewItem') || '') : '';
+  }
+
+  function previewUrl(filter, item = '') {
+    const url = new URL(location.href);
+    url.searchParams.set('preview', filter);
+    if (item) url.searchParams.set('previewItem', item);
+    else url.searchParams.delete('previewItem');
+    url.hash = item ? 'preview-item-' + item : SECTION_ID;
+    return url;
+  }
+
+  function openPreviewRoute(filter, item = '') {
+    const url = previewUrl(filter, item);
+    if (location.href !== url.href) history.pushState(history.state, '', url);
+    activePreviewFilter = filter;
+    selectedPreview = item;
+    applyPreviewFilter(filter);
+    requestAnimationFrame(() => {
+      const destination = item ? document.getElementById('preview-item-' + item)?.querySelector('h3') : document.getElementById('preview-directory-title');
+      destination?.focus({ preventScroll: true });
+      destination?.scrollIntoView({ block: 'start' });
+    });
+  }
+
+  function renderPreviewDirectory(section) {
+    const grid = section.querySelector('#preview-content-grid');
+    const directory = section.querySelector('#preview-directory');
+    const back = section.querySelector('#preview-directory-back');
+    if (!grid || !directory || !back) return;
+    const lang = section.getAttribute('data-preview-lang') || 'ko';
+    const labels = {
+      ko: ['Preview 목록', '← 목록으로 돌아가기', '개 항목'],
+      en: ['Preview list', '← Back to list', ' items'],
+      zh: ['预览目录', '← 返回目录', ' 项']
+    }[lang];
+    const h = headerText[lang];
+    const cards = Array.from(grid.querySelectorAll('.preview-card'));
+    const numbered = cards.map((card) => {
+      const kind = card.dataset.previewType || 'pdf';
+      const no = card.dataset.videoNo || card.querySelector('.book-no')?.textContent.trim();
+      const key = kind + '-' + no;
+      const title = card.querySelector('h3');
+      card.id = 'preview-item-' + key;
+      if (title) title.tabIndex = -1;
+      return { card, kind, no, key, title };
+    });
+    const available = numbered.filter((entry) => activePreviewFilter === 'all' || entry.kind === activePreviewFilter);
+    const chosen = available.find((entry) => entry.key === selectedPreview);
+    const detail = !!chosen;
+    const caption = labels[0] + ' · ' + h[activePreviewFilter === 'all' ? 'filterAll' : activePreviewFilter === 'pdf' ? 'filterPdf' : 'filterVideo'];
+    directory.querySelector('h3').textContent = caption;
+    directory.querySelector('[data-directory-count]').textContent = available.length + labels[2];
+    back.textContent = labels[1];
+    back.href = previewUrl(activePreviewFilter).href;
+    const list = directory.querySelector('ol');
+    const entries = available.map((entry) => {
+      const li = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = previewUrl(activePreviewFilter, entry.key).href;
+      link.dataset.previewTarget = entry.key;
+      const no = document.createElement('span');
+      no.className = 'ac-dir-number';
+      no.textContent = entry.kind === 'video' ? 'V' + entry.no : entry.no;
+      const title = document.createElement('span');
+      title.className = 'ac-dir-title';
+      title.textContent = entry.title?.textContent || entry.key;
+      const type = document.createElement('span');
+      type.className = 'ac-dir-type';
+      type.textContent = entry.kind === 'video' ? h.filterVideo : 'PDF';
+      link.append(no, title, type);
+      li.append(link);
+      return li;
+    });
+    // Language updates run more than once; preserve a focused list row if possible.
+    const focusKey = document.activeElement?.dataset?.previewTarget;
+    list.replaceChildren(...entries);
+    if (focusKey) Array.from(list.querySelectorAll('a')).find((a) => a.dataset.previewTarget === focusKey)?.focus({ preventScroll: true });
+    back.hidden = !detail;
+    directory.hidden = !available.length || detail;
+    grid.hidden = !detail;
+    numbered.forEach(({ card, key }) => {
+      card.hidden = !detail || key !== chosen.key;
+      card.setAttribute('aria-hidden', String(card.hidden));
+    });
   }
 
   function bindPreviewFilters() {
@@ -879,7 +979,7 @@
 
     section.querySelectorAll('[data-preview-filter]').forEach((button) => {
       button.addEventListener('click', function () {
-        applyPreviewFilter(button.getAttribute('data-preview-filter'));
+        openPreviewRoute(button.getAttribute('data-preview-filter'));
       });
     });
   }
@@ -973,6 +1073,16 @@
     window.setTimeout(() => applyPreviewLanguage(lang), 150);
   }
 
+  function bindDirectoryLinks() {
+    const section = document.getElementById(SECTION_ID);
+    section?.addEventListener('click', (event) => {
+      const link = event.target.closest('[data-preview-target],#preview-directory-back');
+      if (!link || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
+      event.preventDefault();
+      openPreviewRoute(activePreviewFilter, link.dataset.previewTarget || '');
+    });
+  }
+
   function bindLanguageButtons() {
     document.querySelectorAll('[data-lang]').forEach((button) => {
       button.addEventListener('click', function () {
@@ -985,7 +1095,8 @@
 
   function init() {
     bindPreviewFilters();
-    applyPreviewFilter('all');
+    readPreviewRoute();
+    bindDirectoryLinks();
     applySoon(getCurrentLang());
     bindLanguageButtons();
   }
@@ -1007,6 +1118,7 @@
     window.MOTLocale.subscribe(function (locale) { applySoon(locale); });
   }
   window.addEventListener('popstate', function () {
+    readPreviewRoute();
     applySoon(window.MOTLocale && window.MOTLocale.get ? window.MOTLocale.get() : getCurrentLang());
   });
   window.addEventListener('storage', function () {

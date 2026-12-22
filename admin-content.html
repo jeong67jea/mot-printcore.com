@@ -16,6 +16,7 @@
   <script src="assets/js/academy-ui.js"></script>
   <script type="module" src="assets/js/academy.js"></script>
   <script type="module" src="assets/js/admin-content.js"></script>
+<link rel="stylesheet" href="assets/css/academy-directory.css">
 </head>
 <body data-academy-page="admin">
   <a class="a-skip" href="#admin-main" data-ai18n="skip">본문으로 바로가기</a>
@@ -95,13 +96,18 @@
 
       <section id="admin-workspace" hidden>
         <div class="a-admin-session-bar"><span class="a-admin-status-dot"></span><span data-ai18n="adminRoleVerified">관리자 권한 확인됨</span><strong id="admin-workspace-email"></strong></div>
-        <div class="a-admin-layout">
+        <section class="a-admin-card ac-dir" id="admin-directory-main" aria-labelledby="admin-directory-title">
+          <h2 id="admin-directory-title">콘텐츠관리</h2>
+          <div id="admin-directory-tabs" class="ac-dir-tabs" role="group" aria-label="Content type"></div>
+          <input id="admin-directory-search" type="search" class="ac-dir-search" aria-label="제목 또는 상품 ID 검색">
+          <p id="admin-directory-count" class="ac-dir-count" role="status"></p>
+          <div class="a-modal-actions"><button class="a-button a-dark" id="admin-directory-new" type="button">New product</button></div>
+          <div id="admin-product-list" class="a-upload-list"></div>
+        </section>
+        <section id="admin-product-detail" class="ac-dir-detail" tabindex="-1" aria-labelledby="admin-directory-selection" hidden>
+          <button id="admin-directory-back" class="ac-dir-back" type="button">← 상품 목록</button>
           <div class="a-admin-card">
-            <h2 data-ai18n="productForm">Create / Edit Product</h2>
-            <div id="admin-product-list" class="a-upload-list"></div>
-            <p class="a-note" data-ai18n="adminSelectHint">Select an item to edit, or complete the form to create a new product.</p>
-          </div>
-          <div class="a-admin-card">
+            <h2 id="admin-directory-selection"></h2>
             <form id="admin-product-form">
               <input id="admin-product-id" type="hidden">
               <div class="a-admin-grid">
@@ -122,11 +128,11 @@
                 <div class="a-field"><label for="admin-sort">Sort</label><input id="admin-sort" type="number" value="100"></div>
                 <div class="a-field full"><label><input id="admin-publish" type="checkbox"> <span data-ai18n="publish">Publish for sale</span></label></div>
               </div>
-              <div class="a-modal-actions"><button class="a-button a-primary" type="submit" data-ai18n="saveProduct">Save product</button><button class="a-button a-dark" id="admin-new-product" type="button" data-ai18n="adminNewProduct">New product</button></div>
+              <div class="a-modal-actions"><button class="a-button a-primary" type="submit" data-ai18n="saveProduct">Save product</button><button class="a-button a-dark" id="admin-new-product" type="button">New product</button></div>
             </form>
             <p id="admin-note" class="a-note" aria-live="polite"></p>
           </div>
-        </div>
+        </section>
 
         <div class="a-admin-layout" style="margin-top:24px">
           <div class="a-admin-card">

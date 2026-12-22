@@ -1,0 +1,24 @@
+#admin-access[hidden], #admin-workspace[hidden]{display:none!important}
+.ac-dir[hidden], .ac-dir-back[hidden], .ac-dir-detail[hidden]{display:none!important}
+.ac-dir{margin:22px 0;color:inherit}
+.ac-dir h3{margin:0;font-size:clamp(1.15rem,2vw,1.5rem)}
+.ac-dir-count{margin:.4rem 0 .9rem;color:#44586a}
+.ac-dir-entries{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:0;padding:0;list-style:none}
+.ac-dir-entries a{display:grid;grid-template-columns:2.45rem minmax(0,1fr) auto;gap:.55rem;align-items:center;min-height:49px;padding:.56rem .72rem;border:1px solid #c8d5e0;border-radius:10px;background:#fff;color:#132943;text-decoration:none}
+.ac-dir-entries a:hover{background:#eaf5fc;border-color:#357692}
+.ac-dir-entries a:focus-visible,.ac-dir-tabs button:focus-visible,.ac-dir-search:focus-visible,.ac-dir-back:focus-visible{outline:3px solid #176d92;outline-offset:2px}
+.ac-dir-number,.ac-dir-type{font-weight:700;color:#155770;font-size:.82rem}
+.ac-dir-title{overflow-wrap:anywhere}
+.ac-dir-back{display:inline-flex;margin:14px 0 10px;color:#10486d;font-weight:750;text-underline-offset:.23em;background:#fff;border:1px solid #b2c6d6;border-radius:8px;padding:.65rem .85rem;cursor:pointer}
+.ac-dir h3,.ac-dir-detail,.preview-card[id^="preview-item-"] h3{scroll-margin-top:120px}
+.ac-dir-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:.65rem 0}
+.ac-dir-tabs button{color:#163754;background:#fff;border:1px solid #90a9bd;border-radius:60px;padding:.48rem .8rem;font:inherit;cursor:pointer}
+.ac-dir-tabs button[aria-pressed="true"]{color:#fff;background:#154669;border-color:#154669}
+.ac-dir-search{display:block;width:min(100%,38rem);border:1px solid #90a9bd;border-radius:7px;background:#fff;color:#132943;padding:.65rem .8rem;font:inherit}
+.ac-dir-detail .a-admin-card{margin-bottom:14px}
+#admin-directory-main .a-upload-list{grid-template-columns:repeat(2,minmax(0,1fr));max-height:none;overflow:visible}
+#admin-directory-main .a-upload-list button span{overflow-wrap:anywhere}
+@media(max-width:720px){.ac-dir-entries,#admin-directory-main .a-upload-list{grid-template-columns:1fr}}
+#admin-directory-main .a-modal-actions{justify-content:flex-start;margin-bottom:10px}
+#admin-directory-main .a-modal-actions .a-button{width:auto;flex:0 0 auto}
+#admin-directory-main .a-upload-list button small{display:block;margin-top:3px;font-size:.72rem}

@@ -17,6 +17,14 @@
   <script type="module" src="assets/js/academy.js"></script>
   <script type="module" src="assets/js/admin-content.js"></script>
 <link rel="stylesheet" href="assets/css/academy-directory.css">
+<style>
+#public-content-directory[hidden], #public-content-list-view[hidden]{display:none!important}
+#public-content-directory .ac-pub-item{display:flex;align-items:center;justify-content:space-between;gap:.8rem;width:100%;min-height:49px;padding:.6rem .8rem;border:1px solid #c8d5e0;border-radius:10px;background:#fff;color:#132943;text-align:left;font:inherit;cursor:pointer}
+#public-content-directory .ac-pub-item:hover{background:#eaf5fc;border-color:#357692}
+#public-content-directory .ac-pub-item:focus-visible{outline:3px solid #176d92;outline-offset:2px}
+#public-content-directory .ac-dir-type{flex-shrink:0}
+#admin-access{scroll-margin-top:105px}
+</style>
 </head>
 <body data-academy-page="admin">
   <a class="a-skip" href="#admin-main" data-ai18n="skip">본문으로 바로가기</a>
@@ -55,6 +63,24 @@
       <div id="academy-global-note" class="a-note" aria-live="polite"></div>
 
       <!-- Shown before authenticated admin access is established. -->
+      <section id="public-content-directory" class="a-admin-card ac-dir" aria-labelledby="public-content-title" hidden>
+        <h2 id="public-content-title">공개 콘텐츠 목록</h2>
+        <p id="public-content-intro">로그인 없이 공개 상품을 확인할 수 있습니다. 편집·업로드는 관리자 로그인 후 이용할 수 있습니다.</p>
+        <a id="public-content-login" class="ac-dir-back" href="#admin-access">관리자 로그인으로 이동</a>
+        <section id="public-content-list-view">
+          <div id="public-content-filters" class="ac-dir-tabs" role="group" aria-label="콘텐츠 분류"></div>
+          <input id="public-content-search" class="ac-dir-search" type="search" aria-label="콘텐츠 제목 검색">
+          <p id="public-content-status" class="ac-dir-count" role="status" aria-live="polite"></p>
+          <ol id="public-content-list" class="ac-dir-entries"></ol>
+        </section>
+        <article id="public-content-detail" class="ac-dir-detail" aria-labelledby="public-content-item" tabindex="-1" hidden>
+          <button id="public-content-back" class="ac-dir-back" type="button">← 목록으로 돌아가기</button>
+          <h3 id="public-content-item"></h3>
+          <p id="public-content-description"></p>
+          <a id="public-content-academy" class="a-button a-dark">아카데미에서 보기</a>
+        </article>
+      </section>
+
       <section id="admin-access" class="a-admin-auth-shell" aria-labelledby="admin-auth-title">
         <div class="a-admin-auth-intro">
           <p class="a-label" data-ai18n="adminAuthKicker">ADMIN AUTHENTICATION</p>
@@ -167,5 +193,110 @@
       <form id="academy-login-form"><div class="a-field"><label for="academy-login-email" data-ai18n="email">Email</label><input id="academy-login-email" type="email" required data-ai18n-placeholder="email"></div><div class="a-modal-actions"><button id="academy-login-submit" class="a-button a-primary" type="submit" data-ai18n="sendMagicLink">Send link</button></div></form>
     </div>
   </div>
+<script type="module">
+import { supabase, academyReady, configured } from './assets/js/academy.js';
+
+const root = document.getElementById('public-content-directory');
+const workspace = document.getElementById('admin-workspace');
+const find = (id) => document.getElementById('public-content-' + id);
+const kinds = ['all', 'pdf', 'video', 'other'];
+const words = {
+  ko: { heading:'공개 콘텐츠 목록', intro:'공개 상품은 로그인 없이 볼 수 있습니다. 편집, 업로드, 공개 전환은 관리자 로그인 후 가능합니다.', login:'관리자 로그인으로 이동', filters:['전체','기술서적 PDF','영상 과정','기타'], group:'콘텐츠 분류', search:'콘텐츠 제목 검색', count:'개 항목', loading:'공개 상품을 불러오는 중입니다.', error:'공개 상품을 불러오지 못했습니다.', empty:'일치하는 공개 상품이 없습니다.', back:'← 목록으로 돌아가기', academy:'아카데미 구매 목록으로 이동' },
+  en: { heading:'Public content directory', intro:'Browse published products without signing in. Editing, uploading and publishing require admin sign-in.', login:'Go to administrator sign-in', filters:['All','Technical PDFs','Video Courses','Other'], group:'Content type', search:'Search content titles', count:' items', loading:'Loading public products.', error:'Public products could not be loaded.', empty:'No matching public products.', back:'← Back to list', academy:'Go to Academy catalog' },
+  zh: { heading:'公开内容目录', intro:'无需登录即可查看已发布商品。编辑、上传和发布内容需要管理员登录。', login:'前往管理员登录', filters:['全部','技术书籍 PDF','视频课程','其他'], group:'内容分类', search:'搜索内容标题', count:' 项', loading:'正在加载已发布商品。', error:'无法加载已发布商品。', empty:'没有匹配的已发布商品。', back:'← 返回目录', academy:'前往学院购买目录' }
+};
+let rows = [], filter = 'all', selected = null, state = 'loading';
+function locale() {
+  const k = window.MOTAcademyUI?.getLocale?.() || window.MOTLocale?.get?.() || document.documentElement.lang;
+  return k === 'en' ? 'en' : String(k).toLowerCase().startsWith('zh') ? 'zh' : 'ko';
+}
+const title = (p) => p['title_' + locale()] || p.title_ko || p.title_en || p.title_zh || p.slug;
+const normalize = (s) => String(s ?? '').normalize('NFKC').toLowerCase();
+const kindOf = (p) => p.content_kind === 'pdf' || p.content_kind === 'video' ? p.content_kind : 'other';
+function paint() {
+  const w = words[locale()];
+  find('title').textContent = w.heading;
+  find('intro').textContent = w.intro;
+  find('login').textContent = w.login;
+  find('academy').textContent = w.academy;
+  find('back').textContent = w.back;
+  const search = find('search');
+  search.placeholder = w.search;
+  search.setAttribute('aria-label', w.search);
+  const filters = find('filters');
+  filters.setAttribute('aria-label', w.group);
+  if (!filters.childElementCount) {
+    kinds.forEach((k) => {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.dataset.kind = k;
+      btn.addEventListener('click', () => { filter = k; paint(); });
+      filters.append(btn);
+    });
+  }
+  Array.from(filters.children).forEach((btn,i) => {
+    btn.textContent = w.filters[i];
+    btn.setAttribute('aria-pressed', String(filter === kinds[i]));
+  });
+  const detail = find('detail');
+  const list = find('list-view');
+  detail.hidden = !selected;
+  list.hidden = !!selected;
+  if (selected) {
+    find('item').textContent = title(selected);
+    find('description').textContent = selected['description_' + locale()] || selected.description_ko || selected.description_en || selected.description_zh || '';
+    const dest = new URL('academy.html', location.href);
+    dest.searchParams.set('lang', locale());
+    dest.searchParams.set('focus', kindOf(selected) === 'other' ? 'all' : kindOf(selected));
+    dest.hash = 'academy-catalog-section';
+    find('academy').href = dest.href;
+    return;
+  }
+  const q = normalize(search.value.trim());
+  const matches = rows.filter((p) => (filter === 'all' || kindOf(p) === filter) && (!q || normalize([p.title_ko,p.title_en,p.title_zh,p.slug].join(' ')).includes(q)));
+  find('status').textContent = state !== 'ready' ? w[state] : matches.length ? matches.length + w.count : w.empty;
+  find('list').replaceChildren(...matches.map((p,i) => {
+    const li = document.createElement('li');
+    const btn = document.createElement('button');
+    const badge = document.createElement('span');
+    const text = document.createElement('span');
+    btn.type = 'button';
+    btn.dataset.product = p.slug;
+    btn.className = 'ac-pub-item';
+    badge.className = 'ac-dir-type';
+    badge.textContent = w.filters[kinds.indexOf(kindOf(p))];
+    text.className = 'ac-dir-title';
+    text.textContent = title(p);
+    btn.append(text,badge);
+    btn.addEventListener('click', () => {
+      selected = p; paint(); detail.focus({preventScroll:true}); detail.scrollIntoView({block:'start'});
+    });
+    li.append(btn); return li;
+  }));
+}
+function setVisibility() { root.hidden = !workspace.hidden; }
+if (root && workspace) {
+  new MutationObserver(setVisibility).observe(workspace,{attributes:true,attributeFilter:['hidden']});
+  setVisibility(); paint();
+  find('search').addEventListener('input',paint);
+  find('back').addEventListener('click',() => {
+    const slug = selected?.slug;
+    selected = null; paint();
+    const target = Array.from(find('list').querySelectorAll('button')).find((b) => b.dataset.product === slug) || find('search');
+    target.focus({preventScroll:true}); target.scrollIntoView({block:'nearest'});
+  });
+  document.addEventListener('mot:academy-languagechange',paint);
+  (async () => {
+    try {
+      await academyReady;
+      if (!configured() || !supabase) throw Error('Catalog unavailable');
+      const { data,error } = await supabase.from('products').select('slug,content_kind,title_ko,title_en,title_zh,description_ko,description_en,description_zh,is_published').eq('is_published',true).order('sort_order',{ascending:true});
+      if (error) throw error;
+      rows = (data || []).filter((p) => p.is_published === true);
+      state = 'ready';
+    } catch (_) { state = 'error'; }
+    paint();
+  })();
+}
+</script>
 </body>
 </html>
